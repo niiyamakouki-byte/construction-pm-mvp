@@ -42,3 +42,30 @@ describe("LandingPage 比較表セクション", () => {
     expect(disclaimers.length).toBeGreaterThan(0);
   });
 });
+
+describe("LandingPage ヘッダーのセクションリンク", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("「機能/比較/料金」クリックでハッシュルートを変えずセクションへスクロールする", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    render(<LandingPage />);
+    const before = window.location.hash;
+    for (const [label, id] of [
+      ["機能", "features"],
+      ["比較", "comparison"],
+      ["料金", "pricing"],
+    ] as const) {
+      const section = document.getElementById(id);
+      expect(section).toBeTruthy();
+      const spy = vi.fn();
+      (section as HTMLElement).scrollIntoView = spy;
+      const link = screen.getAllByText(label).find((el) => el.tagName === "A");
+      expect(link).toBeTruthy();
+      fireEvent.click(link as HTMLElement);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(window.location.hash).toBe(before);
+    }
+  });
+});
