@@ -83,6 +83,7 @@ function PlanCardView({
   loading: boolean;
 }) {
   const isCurrent = plan.id === currentPlan;
+  const showTrial = plan.id !== "free" && TRIAL_PERIOD_DAYS > 0;
 
   return (
     <div
@@ -103,12 +104,19 @@ function PlanCardView({
         <p className="mt-1 text-sm text-slate-500">{plan.description}</p>
       </div>
 
-      <div className="mb-6 flex items-baseline gap-1">
+      <div className="mb-2 flex items-baseline gap-1">
         <span className="text-3xl font-bold text-slate-900">
           {plan.priceLabel}
         </span>
         <span className="text-sm text-slate-500">{plan.period}</span>
       </div>
+      {showTrial ? (
+        <p className="mb-6 inline-flex w-fit rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
+          {TRIAL_PERIOD_DAYS}日間無料
+        </p>
+      ) : (
+        <div className="mb-6" />
+      )}
 
       <ul className="mb-8 flex-1 space-y-2">
         {plan.features.map((feature) => (
@@ -137,15 +145,25 @@ function PlanCardView({
           disabled={loading}
           className="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
         >
-          {loading ? "処理中..." : `${plan.label}プランを選択`}
+          {loading
+            ? "処理中..."
+            : showTrial
+              ? `${plan.label}を${TRIAL_PERIOD_DAYS}日間無料で試す`
+              : `${plan.label}プランを選択`}
         </button>
+      )}
+      {showTrial && !isCurrent && (
+        <p className="mt-3 text-xs leading-relaxed text-slate-500">
+          無料期間終了後、自動的に{plan.priceLabel}{plan.period}の有料プランへ移行します（毎月自動更新）。
+          無料期間中に解約すれば料金はかかりません。お申し込み時にお支払い方法をご登録いただきます。
+        </p>
       )}
     </div>
   );
 }
 
 export function PricingPage() {
-  const { plan: currentPlan } = useSubscriptionContext();
+  const { plan: currentPlan, subscriptionStatus } = useSubscriptionContext();
   const { session } = useAuth();
   const [showModal, setShowModal] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
@@ -220,6 +238,9 @@ export function PricingPage() {
         <p className="mt-2 text-slate-500">
           現在のプラン:{" "}
           <span className="font-semibold text-brand-600">{currentPlanLabel}</span>
+          {subscriptionStatus === "trialing" && (
+            <span className="ml-2 text-xs font-semibold text-brand-700">（無料トライアル中）</span>
+          )}
         </p>
       </div>
 
@@ -228,7 +249,7 @@ export function PricingPage() {
           {TRIAL_PERIOD_DAYS}日間無料トライアル実施中
         </p>
         <p className="mt-1 text-xs text-brand-600">
-          登録後{TRIAL_PERIOD_DAYS}日間は、どちらのプランでも全機能をお試しいただけます。
+          スタンダード・プロは最初の{TRIAL_PERIOD_DAYS}日間無料。期間中に解約すれば料金はかかりません（お一人様1回まで）。
         </p>
       </div>
 

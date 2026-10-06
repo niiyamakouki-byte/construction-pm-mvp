@@ -145,3 +145,21 @@ supabase migration up   # supabase CLI を使う場合
 - `createCheckoutSession` はユニットテスト済み (Stripe SDK をモック注入)。
 - **E2E テスト（実 Stripe への通信を含むブラウザ遷移）は、実テスト鍵と `vercel dev` 等の環境が必要なため
   現時点では未実装**。鍵が揃った段階で `e2e/` 配下に Playwright シナリオを追加する想定。
+
+---
+
+## 付録: 14日間無料トライアル（feat/stripe-trial-14d, TEST MODE）
+
+| env | 既定 | 意味 |
+|---|---|---|
+| `TRIAL_DAYS` | `14` | Checkout の `subscription_data.trial_period_days`。`0`=トライアル無効、上限730 |
+| `VITE_TRIAL_DAYS` | `14` | 料金ページ等の表示用（`TRIAL_DAYS` と同じ値にする） |
+| `STRIPE_TRIAL_PAYMENT_METHOD_COLLECTION` | `always` | `always`=Checkoutでカード登録→終了後自動課金 / `if_required`=カード無しで開始 |
+
+- トライアルは 1 ユーザー 1 回（`subscriptions.stripe_subscription_id` が既にあれば付与しない）。
+- `subscription_data.trial_settings.end_behavior.missing_payment_method=cancel` を常に付与（カード未登録のまま終了したら自動キャンセル → アプリはフリーに戻る）。
+- Webhook で購読するイベントに **`customer.subscription.trial_will_end`** を追加すること（既定で終了3日前。`RESEND_API_KEY` があれば日本語リマインドメールを送信）。
+- `checkout.session.completed` は Subscription の実ステータス（`trialing`）を保存する。アプリは `subscriptions.status in (active, trialing, past_due)` を有料扱い。
+- テスト: Stripe CLI `stripe trigger customer.subscription.trial_will_end`、または Test clock で 14 日進める。
+- 公式: https://docs.stripe.com/payments/checkout/free-trials / https://docs.stripe.com/billing/subscriptions/trials/free-trials / https://docs.stripe.com/billing/subscriptions/webhooks
+- 特商法（最終確認画面）: 無料期間後の自動移行時期・金額・自動更新・解約方法を申込直前に表示（料金ページ注記で対応。Stripe Checkout 側の表示文言も確認すること）。

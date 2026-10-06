@@ -222,7 +222,7 @@ export function LandingPage() {
               14日間 無料で始める
             </button>
           </div>
-          <p className="mt-4 text-sm text-brand-400">クレジットカード不要 · 14日間無料 · 即日利用開始</p>
+          <p className="mt-4 text-sm text-brand-400">アカウント登録はカード不要 · 有料プランも14日間無料 · 即日利用開始</p>
         </div>
       </section>
 
@@ -529,7 +529,7 @@ export function LandingPage() {
           <h2 className="text-2xl font-bold text-white sm:text-3xl">
             今すぐ無料で始めよう
           </h2>
-          <p className="mt-3 text-brand-200">14日間の無料トライアル。カード登録不要。</p>
+          <p className="mt-3 text-brand-200">アカウント登録はカード不要。有料プランは14日間無料でお試しいただけます。</p>
           <button
             onClick={() => navigate("/signup")}
             className="mt-6 rounded-xl bg-accent-400 px-8 py-3.5 text-base font-bold text-brand-900 shadow-lg hover:bg-accent-500"

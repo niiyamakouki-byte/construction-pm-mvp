@@ -14,6 +14,10 @@
  *
  * レスポンス (JSON):
  *   { sessionId: string, url: string }
+ *
+ * 無料トライアル（任意 env）:
+ *   - TRIAL_DAYS: トライアル日数。未設定=14、0=無効、最大730。
+ *   - STRIPE_TRIAL_PAYMENT_METHOD_COLLECTION: always(既定) | if_required
  */
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
@@ -22,6 +26,11 @@ import {
   type CheckoutPlanId,
 } from "../src/lib/checkout-session.js";
 import { asSupabaseAuthVerifier } from "../src/lib/auth-helper.js";
+import {
+  resolveTrialDays,
+  resolveTrialPaymentMethodCollection,
+} from "../src/lib/trial-config.js";
+import { isTrialEligible } from "../src/lib/stripe-trial.js";
 
 type VercelRequest = {
   method?: string;
@@ -143,6 +152,23 @@ export default async function handler(
   const stripe = new Stripe(secretKey);
   const baseUrl = getAppBaseUrl(req);
 
+  // 無料トライアル: TRIAL_DAYS（既定14、0で無効）。1ユーザー1回まで。
+  const configuredTrialDays = resolveTrialDays(process.env.TRIAL_DAYS);
+  let trialPeriodDays = configuredTrialDays;
+  if (configuredTrialDays > 0) {
+    const { data: existingSub, error: existingErr } = await supabase
+      .from("subscriptions")
+      .select("stripe_subscription_id")
+      .eq("user_id", authedUser.id)
+      .maybeSingle();
+    if (existingErr) {
+      // 判定不能時はトライアルを付与する（取りこぼしより機会損失を避ける。濫用は Stripe 側で可視）。
+      console.error("[checkout-session] trial eligibility lookup failed:", existingErr);
+    } else if (!isTrialEligible(existingSub as { stripe_subscription_id?: string | null } | null)) {
+      trialPeriodDays = 0;
+    }
+  }
+
   try {
     const result = await createCheckoutSession(stripe.checkout.sessions, {
       plan,
@@ -151,6 +177,10 @@ export default async function handler(
       cancelUrl: `${baseUrl}/#/pricing/cancel`,
       customerEmail: authedUser.email ?? undefined,
       clientReferenceId: authedUser.id,
+      trialPeriodDays,
+      paymentMethodCollection: resolveTrialPaymentMethodCollection(
+        process.env.STRIPE_TRIAL_PAYMENT_METHOD_COLLECTION,
+      ),
     });
 
     // 監査ログ: checkout_sessions テーブルに作成記録を残す（service role 書き込み）

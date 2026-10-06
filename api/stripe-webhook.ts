@@ -8,11 +8,18 @@
  *   - STRIPE_WEBHOOK_SECRET       (Stripe ダッシュボードから発行)
  *   - SUPABASE_URL
  *   - SUPABASE_SERVICE_ROLE_KEY
+ *   - RESEND_API_KEY              (任意: trial_will_end のリマインドメール送信)
+ *   - APP_BASE_URL                (任意: メール内リンクのベース URL)
  *
  * Vercel では Raw body を取得するために bodyParser を無効化する必要がある。
  */
 import Stripe from "stripe";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  buildTrialWillEndEmail,
+  normalizeSubscriptionStatus,
+} from "../src/lib/stripe-trial.js";
+import { sendEmail, ResendConfigError } from "../src/lib/email/resend-client.js";
 
 // Provenance: LAPOSITE-STRIPE-IDEMPOTENCY-20260728 / Codex
 export const config = {
@@ -143,10 +150,14 @@ async function handleCheckoutCompleted(
     metadataPlan === "standard" || metadataPlan === "pro" ? metadataPlan : null;
 
   let currentPeriodEnd: string | null = null;
+  // トライアル付き Checkout の場合 Subscription は "trialing" で始まる。
+  // 取得できなかった場合のみ従来どおり "active" 扱い。
+  let status: ReturnType<typeof normalizeSubscriptionStatus> = "active";
   if (subscriptionId) {
     try {
       const sub = await stripe.subscriptions.retrieve(subscriptionId);
-      currentPeriodEnd = toIsoOrNull(subscriptionCurrentPeriodEnd(sub));
+      status = normalizeSubscriptionStatus(sub.status);
+      currentPeriodEnd = toIsoOrNull(sub.trial_end ?? subscriptionCurrentPeriodEnd(sub));
       if (!plan) {
         plan = planFromPriceId(sub.items.data[0]?.price.id);
       }
@@ -168,7 +179,7 @@ async function handleCheckoutCompleted(
         plan,
         stripe_customer_id: customerId,
         stripe_subscription_id: subscriptionId,
-        status: "active",
+        status,
         current_period_end: currentPeriodEnd,
       },
       { onConflict: "user_id" },
@@ -198,8 +209,12 @@ async function handleSubscriptionUpdated(
 ): Promise<void> {
   const plan = planFromPriceId(sub.items.data[0]?.price.id);
   const update: Record<string, unknown> = {
-    status: sub.status,
-    current_period_end: toIsoOrNull(subscriptionCurrentPeriodEnd(sub)),
+    status: normalizeSubscriptionStatus(sub.status),
+    current_period_end: toIsoOrNull(
+      sub.status === "trialing" && sub.trial_end
+        ? sub.trial_end
+        : subscriptionCurrentPeriodEnd(sub),
+    ),
   };
   if (plan) update.plan = plan;
 
@@ -227,6 +242,67 @@ async function handleSubscriptionDeleted(
   if (error) {
     console.error("[stripe-webhook] subscriptions cancel failed:", error);
     throw new Error(error.message);
+  }
+}
+
+/**
+ * customer.subscription.trial_will_end（既定: トライアル終了3日前）
+ * 顧客へ日本語のリマインドメールを送る。Resend 未設定時はログのみで成功扱い
+ * （Webhook を 500 にすると Stripe が再送し続けるため）。
+ */
+async function handleTrialWillEnd(
+  stripe: Stripe,
+  sub: Stripe.Subscription,
+): Promise<void> {
+  const customerId =
+    typeof sub.customer === "string" ? sub.customer : sub.customer?.id ?? null;
+  if (!customerId) {
+    console.warn(`[stripe-webhook] trial_will_end without customer: ${sub.id}`);
+    return;
+  }
+
+  let email: string | null = null;
+  let customerDefaultPm: unknown = null;
+  try {
+    const customer = await stripe.customers.retrieve(customerId);
+    if (!("deleted" in customer && customer.deleted)) {
+      const c = customer as Stripe.Customer;
+      email = c.email ?? null;
+      customerDefaultPm = c.invoice_settings?.default_payment_method ?? null;
+    }
+  } catch (err) {
+    console.error("[stripe-webhook] failed to retrieve customer for trial_will_end:", err);
+  }
+  if (!email) {
+    console.warn(`[stripe-webhook] trial_will_end: no customer email for ${sub.id}`);
+    return;
+  }
+
+  const item = sub.items.data[0];
+  const plan = planFromPriceId(item?.price.id);
+  const planLabel = plan === "pro" ? "プロ" : plan === "standard" ? "スタンダード" : "有料";
+  // JPY はゼロ小数通貨のため unit_amount がそのまま円額
+  const monthlyPriceJpy =
+    item?.price.currency === "jpy" && typeof item.price.unit_amount === "number"
+      ? item.price.unit_amount
+      : null;
+
+  const { subject, text } = buildTrialWillEndEmail({
+    trialEnd: sub.trial_end,
+    planLabel,
+    monthlyPriceJpy,
+    hasPaymentMethod: Boolean(sub.default_payment_method ?? customerDefaultPm),
+    appBaseUrl: process.env.APP_BASE_URL ?? "https://laposite.vercel.app",
+  });
+
+  try {
+    await sendEmail({ to: email, subject, text });
+  } catch (err) {
+    if (err instanceof ResendConfigError) {
+      console.warn("[stripe-webhook] trial_will_end email skipped (RESEND_API_KEY 未設定)");
+      return;
+    }
+    throw err;
   }
 }
 
@@ -317,6 +393,12 @@ export default async function handler(
         case "customer.subscription.deleted":
           await handleSubscriptionDeleted(
             supabase,
+            event.data.object as Stripe.Subscription,
+          );
+          break;
+        case "customer.subscription.trial_will_end":
+          await handleTrialWillEnd(
+            stripe,
             event.data.object as Stripe.Subscription,
           );
           break;
