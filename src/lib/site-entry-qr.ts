@@ -174,7 +174,7 @@ export const DEFAULT_SITE_ENTRY_NOTES =
   "・ヘルメット・保護具を着用してください\n" +
   "・喫煙は指定場所のみでお願いします\n" +
   "・駐車は指定位置にお願いします\n" +
-  "・緊急連絡先: 株式会社ラポルタ 03-6876-7749";
+  "・緊急連絡先: 株式会社ラポルタ（現場責任者の連絡先を掲示してください）";
 
 /**
  * Generate an A4 poster PDF (portrait) for site entry QR codes, ready to

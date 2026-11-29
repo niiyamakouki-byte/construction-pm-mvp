@@ -104,9 +104,9 @@ describe("draftReply — 本文基本構造", () => {
     expect(draft).toContain("300万円");
   });
 
-  it("電話番号 03-6876-7749 が含まれる", () => {
+  it("03 の電話番号を載せない", () => {
     const draft = draftReply({ id: "inq-001", customerName: null, extractedRequirements: makeReqs(), estimatedRangeJpy: makeRange(), proposedSlots: slots });
-    expect(draft).toContain("03-6876-7749");
+    expect(draft).not.toMatch(/6876/);
   });
 
   it("候補日3案が含まれる", () => {
