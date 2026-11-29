@@ -122,6 +122,17 @@ const features = [
   },
 ];
 
+/**
+ * ハッシュルーター（#/path）配下のため、素の href="#features" はルート "features" への遷移となり
+ * ログイン画面に飛ばされていた。クリック時はハッシュを書き換えずに該当セクションへスクロールする。
+ */
+function scrollToSection(id: string) {
+  return (e: { preventDefault: () => void }) => {
+    e.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+}
+
 const plans = [
   {
     name: "フリートライアル",
@@ -169,9 +180,9 @@ export function LandingPage() {
             <span className="text-lg text-brand-800 tracking-tight"><span className="font-bold">Lapo</span><span className="font-normal">Site</span></span>
           </button>
           <nav className="hidden items-center gap-6 sm:flex">
-            <a href="#features" className="text-sm text-slate-600 hover:text-slate-900">機能</a>
-            <a href="#comparison" className="text-sm text-slate-600 hover:text-slate-900">比較</a>
-            <a href="#pricing" className="text-sm text-slate-600 hover:text-slate-900">料金</a>
+            <a href="#features" onClick={scrollToSection("features")} className="text-sm text-slate-600 hover:text-slate-900">機能</a>
+            <a href="#comparison" onClick={scrollToSection("comparison")} className="text-sm text-slate-600 hover:text-slate-900">比較</a>
+            <a href="#pricing" onClick={scrollToSection("pricing")} className="text-sm text-slate-600 hover:text-slate-900">料金</a>
             <button
               onClick={() => navigate("/login")}
               className="text-sm font-medium text-slate-700 hover:text-slate-900"
