@@ -174,7 +174,7 @@ export function SignupPage() {
 
         <div className="rounded-2xl bg-white p-8 shadow-xl">
           <h1 className="mb-1 text-xl font-bold text-slate-900">14日間 無料トライアル</h1>
-          <p className="mb-6 text-sm text-slate-500">クレジットカード不要。今すぐ始める。</p>
+          <p className="mb-6 text-sm text-slate-500">アカウント登録にクレジットカードは不要。今すぐ始める。</p>
 
           {error && (
             <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">

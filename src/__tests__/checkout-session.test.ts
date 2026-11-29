@@ -155,3 +155,55 @@ describe("createCheckoutSession", () => {
     );
   });
 });
+
+describe("createCheckoutSession — 無料トライアル", () => {
+  const baseInput = {
+    plan: "standard" as const,
+    priceId: "price_test_123",
+    successUrl: "https://example.com/pricing/success",
+    cancelUrl: "https://example.com/pricing/cancel",
+  };
+
+  async function capture(input: Parameters<typeof createCheckoutSession>[1]) {
+    let lastParams: Record<string, unknown> | null = null;
+    await createCheckoutSession(
+      {
+        create: async (params) => {
+          lastParams = params;
+          return { id: "cs_test_t", url: "https://checkout.stripe.com/c/pay/cs_test_t" };
+        },
+      },
+      input,
+    );
+    return lastParams! as Record<string, unknown>;
+  }
+
+  it("trialPeriodDays=14 で subscription_data.trial_period_days と cancel 安全弁を渡す", async () => {
+    const params = await capture({ ...baseInput, trialPeriodDays: 14 });
+    expect(params.subscription_data).toEqual({
+      trial_period_days: 14,
+      trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
+      metadata: { plan: "standard" },
+    });
+    // 既定はカード登録必須（payment_method_collection を送らない = always）
+    expect(params.payment_method_collection).toBeUndefined();
+  });
+
+  it("if_required を指定するとカード無しトライアル", async () => {
+    const params = await capture({
+      ...baseInput,
+      trialPeriodDays: 14,
+      paymentMethodCollection: "if_required",
+    });
+    expect(params.payment_method_collection).toBe("if_required");
+  });
+
+  it("trialPeriodDays 未指定 / 0 なら subscription_data を送らない（即課金）", async () => {
+    expect((await capture(baseInput)).subscription_data).toBeUndefined();
+    expect((await capture({ ...baseInput, trialPeriodDays: 0 })).subscription_data).toBeUndefined();
+  });
+
+  it("730日超はエラー", async () => {
+    await expect(capture({ ...baseInput, trialPeriodDays: 731 })).rejects.toThrow(/0〜730/);
+  });
+});

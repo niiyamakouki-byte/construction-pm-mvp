@@ -9,4 +9,13 @@
  */
 export const BRAND_NAME = "LapoSite";
 
-export const TRIAL_PERIOD_DAYS = 14;
+import { resolveTrialDays } from "./trial-config.js";
+
+/**
+ * 有料プランの無料トライアル日数（表示用）。
+ * サーバー側の Checkout は env `TRIAL_DAYS`、表示は `VITE_TRIAL_DAYS` で上書き可能（既定 14）。
+ * 両者は同じ値に揃えること。
+ */
+export const TRIAL_PERIOD_DAYS = resolveTrialDays(
+  (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_TRIAL_DAYS,
+);

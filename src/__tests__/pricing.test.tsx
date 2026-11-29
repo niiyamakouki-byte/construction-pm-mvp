@@ -87,14 +87,14 @@ describe("PricingPage", () => {
   it("Stripe未設定時にスタンダードプランを選択するとモーダルが表示される", async () => {
     const user = userEvent.setup();
     render(<PricingPage />);
-    await user.click(screen.getByRole("button", { name: "スタンダードプランを選択" }));
+    await user.click(screen.getByRole("button", { name: "スタンダードを14日間無料で試す" }));
     expect(screen.getByText("このプランは現在ご利用いただけません")).toBeDefined();
   });
 
   it("Stripe未設定モーダルを閉じられる", async () => {
     const user = userEvent.setup();
     render(<PricingPage />);
-    await user.click(screen.getByRole("button", { name: "スタンダードプランを選択" }));
+    await user.click(screen.getByRole("button", { name: "スタンダードを14日間無料で試す" }));
     expect(screen.getByText("このプランは現在ご利用いただけません")).toBeDefined();
     await user.click(screen.getByText("閉じる"));
     expect(screen.queryByText("このプランは現在ご利用いただけません")).toBeNull();
@@ -103,7 +103,7 @@ describe("PricingPage", () => {
   it("プロプランの選択ボタンも機能する", async () => {
     const user = userEvent.setup();
     render(<PricingPage />);
-    await user.click(screen.getByRole("button", { name: "プロプランを選択" }));
+    await user.click(screen.getByRole("button", { name: "プロを14日間無料で試す" }));
     expect(screen.getByText("このプランは現在ご利用いただけません")).toBeDefined();
   });
 
@@ -134,6 +134,14 @@ describe("PricingPage", () => {
     render(<PricingPage />);
     expect(screen.getByText("図面差分チェック（AIによる変更点自動検出）")).toBeDefined();
   });
+  it("有料プランに「14日間無料」表示と自動移行・解約の注記がある", () => {
+    render(<PricingPage />);
+    expect(screen.getAllByText("14日間無料").length).toBe(2);
+    expect(screen.getByRole("button", { name: "スタンダードを14日間無料で試す" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "プロを14日間無料で試す" })).toBeDefined();
+    expect(screen.getByText(/自動的に¥20,000\/ 月の有料プランへ移行/)).toBeDefined();
+    expect(screen.getAllByText(/無料期間中に解約すれば料金はかかりません/).length).toBeGreaterThanOrEqual(2);
+  });
 });
 
 // ── isStripeConfigured のユニットテスト ───────────────────────────
@@ -144,4 +152,5 @@ describe("isStripeConfigured", () => {
     // モック化されているので false が返る
     expect(isStripeConfigured()).toBe(false);
   });
+
 });
