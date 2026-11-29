@@ -104,9 +104,9 @@ describe("generateReplyDraft — 本文コンテンツ", () => {
     expect(draft.body).toContain("世田谷区給田5-12-12");
   });
 
-  it("本文に電話番号が含まれる", () => {
+  it("本文に 03 の電話番号を載せない", () => {
     const draft = generateReplyDraft({ submission: makeSubmission(), estimate: makeEstimate() });
-    expect(draft.body).toContain("03-6876-7749");
+    expect(draft.body).not.toMatch(/6876/);
   });
 
   it("本文に「現地調査」CTA が含まれる", () => {
